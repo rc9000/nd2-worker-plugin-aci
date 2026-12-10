@@ -1,21 +1,9 @@
 #!/bin/ash
 
-apk update
-apk upgrade
-apk add apk-tools 
-apk add wget 
-apk add make 
-apk add perl-json-xs 
-apk add perl-lwp-protocol-https
-apk add perl-file-slurp
-apk add perl-test-harness
-apk add perl-regexp-common
-apk add perl-test-harness
-apk add perl-utils
-
-curl -L https://cpanmin.us | perl - App::cpanminus
-
-$CPANM -n JSON URL::Encode App::Prove REST::Client
+export PATH="/home/netdisco/perl5/bin:$PATH"
+if ! command -v prove >/dev/null; then
+    apk add --no-cache perl-utils || exit 1
+fi
 
 echo PERLLIB=$PERLLIB
 
@@ -24,6 +12,9 @@ echo
 echo 
 
 cd /nd2-worker-plugin-aci/ 
+if [ "${CI:-}" = true ]; then
+    exec prove -v t/[0-9]*
+fi
 prove -v t/[0-9]*
 
 

@@ -1,0 +1,20 @@
+name: Docker tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    if: github.event_name == 'push' || github.event.label.name == 'run-docker-tests'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run prove in Docker
+        working-directory: t
+        run: ./prove_in_docker.sh
