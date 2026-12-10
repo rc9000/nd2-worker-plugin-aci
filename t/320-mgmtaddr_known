@@ -1,0 +1,44 @@
+#!/usr/bin/env perl
+
+# nodeinfo picks oobMgmtAddr or inbMgmtAddr by what netdisco knows (#11):
+# leafs with both addresses may be discovered by their inband one only.
+
+use strict;
+use warnings;
+use Test::More;
+
+require_ok('App::NetdiscoX::Util::ACI');
+
+my $nodes = [
+  { topSystem => { attributes => { id => 101, oobMgmtAddr => '192.0.2.1',  inbMgmtAddr => '198.51.100.1' } } },
+  { topSystem => { attributes => { id => 102, oobMgmtAddr => '192.0.2.2',  inbMgmtAddr => '198.51.100.2' } } },
+  { topSystem => { attributes => { id => 103, oobMgmtAddr => '192.0.2.3',  inbMgmtAddr => '198.51.100.3' } } },
+  { topSystem => { attributes => { id => 104, oobMgmtAddr => '0.0.0.0',    inbMgmtAddr => '198.51.100.4' } } },
+  { topSystem => { attributes => { id => 105, oobMgmtAddr => '192.0.2.5',  inbMgmtAddr => '0.0.0.0' } } },
+];
+
+# what netdisco knows: address or alias -> device.ip
+my %known = (
+  '198.51.100.1' => '198.51.100.1',  # leaf discovered by inband
+  '192.0.2.2'    => '192.0.2.2',     # leaf discovered by oob
+  '192.0.2.5'    => '203.0.113.5',   # oob address is an alias of another ip
+);
+my %lookups;
+
+my $aci = App::NetdiscoX::Util::ACI->new(
+  host => 'dummy.local',
+  device_known => sub { $lookups{$_[0]}++; return $known{$_[0]} },
+);
+
+is($aci->nodeinfo(101, $nodes)->{mgmtAddr}, '198.51.100.1', 'both addresses, known by inband');
+is($aci->nodeinfo(102, $nodes)->{mgmtAddr}, '192.0.2.2',    'both addresses, known by oob');
+is($aci->nodeinfo(103, $nodes)->{mgmtAddr}, '192.0.2.3',    'both addresses, unknown: oob as before');
+is($aci->nodeinfo(104, $nodes)->{mgmtAddr}, '198.51.100.4', 'inband only, unknown: inband as before');
+is($aci->nodeinfo(105, $nodes)->{mgmtAddr}, '203.0.113.5',  'alias resolves to device ip');
+
+ok(!exists $lookups{'0.0.0.0'}, 'unset address not looked up');
+
+$aci->nodeinfo(101, $nodes) for 1 .. 3;
+is($lookups{'192.0.2.1'}, 1, 'lookups cached per node');
+
+done_testing;
