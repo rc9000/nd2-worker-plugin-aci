@@ -10,6 +10,8 @@ use JSON qw(encode_json decode_json);
 use File::Slurp;
 use URL::Encode ':all';
 use Hash::Merge qw(merge);
+use Try::Tiny;
+use App::Netdisco::Util::Device qw/get_device/;
 use Moo;
 use namespace::clean;
 use LWP::UserAgent;
@@ -30,6 +32,12 @@ has [qw(host user password https_hostname)] => (
   is => 'rw'
 );
 
+# address lookup for nodeinfo, replaceable in tests
+has device_known => (
+  is  => 'rw',
+  default => sub { \&_device_known_in_netdisco }
+);
+
 has epgmap => (
   is  => 'rw',
   default => sub { {} }
@@ -43,16 +51,36 @@ sub url {
 sub nodeinfo {
   my ($self, $id, $nodes) = @_;
   my @matches = grep { $_->{'topSystem'}->{attributes}->{id} == $id } @{$nodes};
+  my $att = $matches[0]->{topSystem}->{attributes};
 
-  # relevant attributes that map to netdisco
-    # device.ip is 'oobMgmtAddr' => '10.17.0.5', if 'oobMgmtAddr' is 0.0.0.0 use inbMgmtaddr instead
-    # device.name is 'name' => 'v02sw0102-za'
-  if ($matches[0]->{topSystem}->{attributes}->{oobMgmtAddr} eq "0.0.0.0"){
-      $matches[0]->{topSystem}->{attributes}->{mgmtAddr} = $matches[0]->{topSystem}->{attributes}->{inbMgmtAddr};
-  }else{
-      $matches[0]->{topSystem}->{attributes}->{mgmtAddr} = $matches[0]->{topSystem}->{attributes}->{oobMgmtAddr};
+  # device.name is 'name' => 'v02sw0102-za'
+  # device.ip is oobMgmtAddr, or inbMgmtAddr if there is no oob address.
+  # A fabric can mix both: a node with both addresses may be known in
+  # netdisco by its inband one only (#11), so prefer whichever is known.
+  unless (exists $self->{_mgmtaddr}->{$id}){
+    my $addr = $att->{oobMgmtAddr} eq "0.0.0.0" ? $att->{inbMgmtAddr} : $att->{oobMgmtAddr};
+    foreach my $candidate ($att->{oobMgmtAddr}, $att->{inbMgmtAddr}){
+      next if !$candidate or $candidate eq "0.0.0.0";
+      if (my $known = $self->device_known->($candidate)){
+        debug sprintf ' [%s] NetdiscoX::Util::ACI - node %s %s known as %s', $self->host, $id, $candidate, $known
+          if $known ne $addr;
+        $addr = $known;
+        last;
+      }
+    }
+    $self->{_mgmtaddr}->{$id} = $addr;
   }
-  return $matches[0]->{topSystem}->{attributes};
+
+  $att->{mgmtAddr} = $self->{_mgmtaddr}->{$id};
+  return $att;
+}
+
+# returns the netdisco device.ip for an address (or alias), undef if unknown
+# or if there is no database, e.g. in the offline tests
+sub _device_known_in_netdisco {
+  my $ip = shift;
+  my $device = try { get_device($ip) };
+  return ($device and $device->in_storage) ? $device->ip : undef;
 }
 
 sub long_port {
