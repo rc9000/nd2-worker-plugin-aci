@@ -5,7 +5,7 @@ if ! command -v prove >/dev/null; then
     apk add --no-cache perl-utils || exit 1
 fi
 
-echo PERLLIB=$PERLLIB
+echo PERL5LIB=$PERL5LIB
 
 echo "------ prove------"
 echo 
