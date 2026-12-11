@@ -31,7 +31,8 @@ register_worker({ phase => 'main', driver => 'netconf' }, sub {
   );
 
   info sprintf ' [%s] cisco aci arpnip - fetching data from  %s', $device->ip, $aci->url;
-  $aci->login();
+  return Status->error(sprintf ' [%s] cisco aci arpnip - login to %s failed', $device->ip, $aci->url)
+    unless $aci->login();
  
   my $mac_arp_info = $aci->fetch_mac_arp_info();
   my $now = 'to_timestamp('. (join '.', gettimeofday) .')';
