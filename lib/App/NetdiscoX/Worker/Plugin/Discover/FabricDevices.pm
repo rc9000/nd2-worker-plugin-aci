@@ -19,6 +19,12 @@ register_worker({ phase => 'user', priority => 100  }, sub {
     my $device_auth = [grep { $_->{tag} eq "aci" } @{setting('device_auth')}];
     my $selected_auth = $device_auth->[0];
 
+    # every controller of a cluster answers for the whole fabric, so usually
+    # only one of them has an aci device_auth entry; this worker has no
+    # driver and also runs on the others
+    return Status->info(sprintf ' [%s] no aci device_auth entry for this controller, skipped', $device->ip)
+      unless $selected_auth;
+
     my $aci = App::NetdiscoX::Util::ACI->new(
       host => $device->ip,
       port => $selected_auth->{port} ? $selected_auth->{port} : 443,
@@ -26,7 +32,8 @@ register_worker({ phase => 'user', priority => 100  }, sub {
       password => $selected_auth->{password},
       https_hostname => $selected_auth->{https_hostname} ? $selected_auth->{https_hostname} : $device->ip
     );
-    $aci->login();
+    return Status->error(sprintf ' [%s] cisco aci login to %s failed', $device->ip, $aci->url)
+      unless $aci->login();
     discover_topsystems($device, $aci);
     discover_interfaces($device, $aci, "l1PhysIf");
     discover_interfaces($device, $aci, "pcAggrIf");
