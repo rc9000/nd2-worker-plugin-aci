@@ -4,7 +4,7 @@ Netdisco plugin to fetch mac and arp tables from APIC (Cisco ACI SDN controllers
 
 ## Limitations
 
-Tested or reported to work on APIC 3.2, 4.x, 6.0(9e) and 6.1(5e). You're very welcome to experiment and fork or contribute, but expect stuff to fail and support to be very limited. The current release requires Netdisco 2.062003 or newer.
+Tested or reported to work on APIC 3.2, 4.x, 6.0(9e) and 6.1(5e). The current release requires Netdisco 2.062003 or newer.
 
 ## Description
 
@@ -23,14 +23,12 @@ This module can talk to APIC to:
 
     cpanm JSON LWP::Protocol::https File::Slurp URL::Encode REST::Client Regexp::Common
 
-The installed Netdisco version should be at least 2.039031.
-
 ### Clone the this git repository
 
 Can be in any location, e.g: 
 
     cd /home/netdisco 
-    git clone https://github.com/rc9000/nd2-worker-plugin-aci.git
+    git clone https://github.com/netdisco/nd2-worker-plugin-aci.git
 
 ### Configure Netdisco
 
